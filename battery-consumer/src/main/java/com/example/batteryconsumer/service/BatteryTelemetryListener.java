@@ -1,10 +1,13 @@
 package com.example.batteryconsumer.service;
 
 import com.example.batteryconsumer.model.BatteryTelemetry;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.kafka.annotation.KafkaListener;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -12,16 +15,30 @@ public class BatteryTelemetryListener {
 
     private static final Logger log = LoggerFactory.getLogger(BatteryTelemetryListener.class);
 
-    private final SimpMessagingTemplate messagingTemplate;
+    private final StringRedisTemplate redisTemplate;
+    private final ObjectMapper objectMapper;
+    private final String redisChannel;
 
-    public BatteryTelemetryListener(SimpMessagingTemplate messagingTemplate) {
-        this.messagingTemplate = messagingTemplate;
+    public BatteryTelemetryListener(
+        StringRedisTemplate redisTemplate,
+        ObjectMapper objectMapper,
+        @Value("${app.redis.channel}") String redisChannel
+    ) {
+        this.redisTemplate = redisTemplate;
+        this.objectMapper = objectMapper;
+        this.redisChannel = redisChannel;
     }
 
     @KafkaListener(topics = "${app.kafka.topic}", groupId = "battery-live-consumer")
     public void consume(BatteryTelemetry telemetry) {
-        String destination = "/topic/battery/" + telemetry.imei();
-        messagingTemplate.convertAndSend(destination, telemetry);
-        log.info("Forwarded {} soc={} to {}", telemetry.imei(), telemetry.soc(), destination);
+        try {
+            String payload = objectMapper.writeValueAsString(telemetry);
+            redisTemplate.convertAndSend(redisChannel, payload);
+            log.info("Published {} soc={} to Redis channel {}", telemetry.imei(), telemetry.soc(), redisChannel);
+        } catch (JsonProcessingException ex) {
+            log.warn("Failed to serialize telemetry for {}", telemetry.imei(), ex);
+        } catch (RuntimeException ex) {
+            log.warn("Failed to publish telemetry for {} to Redis", telemetry.imei(), ex);
+        }
     }
 }

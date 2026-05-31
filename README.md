@@ -3,10 +3,10 @@
 This demo has three small projects:
 
 - `battery-producer`: Spring Boot Kafka producer that emits simulated battery telemetry.
-- `battery-consumer`: Spring Boot Kafka consumer that forwards telemetry to WebSocket/STOMP topics by IMEI.
+- `battery-consumer`: Spring Boot Kafka consumer that publishes telemetry to Redis Pub/Sub and forwards live Redis messages to WebSocket/STOMP topics by IMEI.
 - `battery-frontend`: React app that subscribes to one battery IMEI at a time.
 
-Kafka receives telemetry for every simulated battery. Browser clients only receive the WebSocket topic they subscribe to, such as `/topic/battery/IMEI-00001`.
+Kafka receives telemetry for every simulated battery. Redis Pub/Sub fans live events out to every consumer instance. Browser clients only receive the WebSocket topic they subscribe to, such as `/topic/battery/IMEI-00001`.
 
 ## Prerequisites
 
@@ -17,7 +17,7 @@ Kafka receives telemetry for every simulated battery. Browser clients only recei
 
 ## Run
 
-Start Kafka and Kafka UI:
+Start Kafka, Redis, and Kafka UI:
 
 ```bash
 docker compose up -d
@@ -91,6 +91,9 @@ Consumer:
 - WebSocket endpoint: `http://localhost:8082/ws`
 - STOMP destination pattern: `/topic/battery/{imei}`
 - Kafka consumer group: `battery-live-consumer`
+- Redis channel: `battery-telemetry-live`
+- Redis host override: `REDIS_HOST`
+- Redis port override: `REDIS_PORT`
 
 Frontend:
 
@@ -105,4 +108,11 @@ The consumer uses Spring's in-memory simple broker:
 registry.enableSimpleBroker("/topic");
 ```
 
-That is intentionally simple and works well for one `battery-consumer` instance. For multiple WebSocket server instances, use a shared broker relay such as RabbitMQ or ActiveMQ, or add a Redis Pub/Sub bridge so messages consumed by one instance can reach clients connected to another instance.
+Redis Pub/Sub bridges multiple `battery-consumer` instances:
+
+1. Kafka delivers each event to one consumer instance in the `battery-live-consumer` group.
+2. That instance publishes the event to Redis channel `battery-telemetry-live`.
+3. Every consumer instance receives the Redis Pub/Sub event.
+4. Each instance forwards the event to its own local WebSocket clients.
+
+Redis is configured with an AOF-backed Docker volume, but Pub/Sub messages are still live-only and are not replayed to disconnected consumers.

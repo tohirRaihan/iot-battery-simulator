@@ -4,6 +4,10 @@ server:
 spring:
   application:
     name: battery-consumer
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
   kafka:
     bootstrap-servers: localhost:9092
     consumer:
@@ -18,3 +22,5 @@ spring:
 app:
   kafka:
     topic: battery-telemetry
+  redis:
+    channel: battery-telemetry-live
