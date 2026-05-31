@@ -17,4 +17,4 @@ app:
     topic: battery-telemetry
   simulator:
     publish-rate-ms: 10000
-    battery-count: 10
+    battery-count: 3
