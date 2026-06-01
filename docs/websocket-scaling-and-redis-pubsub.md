@@ -164,7 +164,6 @@ Redis Pub/Sub is a good match because:
 - Redis already exists in the project.
 - Kafka remains the durable event stream.
 - Redis only bridges live delivery between service instances.
-- The frontend does not need to change.
 
 RabbitMQ is a better fit if the project needs durable broker queues, acknowledgements, retries, dead-letter queues, or STOMP broker relay features. For this project, Redis is simpler and enough for live fan-out.
 
@@ -382,19 +381,6 @@ sequenceDiagram
 ```
 
 This works even though `consumer-B` consumed the Kafka event and `consumer-A` owns the WebSocket connection.
-
-## What Redis Does Not Do Here
-
-Redis Pub/Sub does not store messages as keys.
-
-That means:
-
-- Messages do not appear in DataGrip as Redis keys.
-- Messages are not replayed to disconnected clients.
-- A Redis volume does not make Pub/Sub messages recoverable.
-- If no instance is subscribed to `battery:live:IMEI-00001`, that published message is dropped by Pub/Sub.
-
-This is acceptable for the current requirement: live data only.
 
 ## Production Notes
 
