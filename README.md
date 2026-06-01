@@ -6,7 +6,7 @@ This demo has three small projects:
 - `battery-consumer`: Spring Boot Kafka consumer that publishes telemetry to Redis Pub/Sub and forwards live Redis messages to WebSocket/STOMP topics by IMEI.
 - `battery-frontend`: React app that subscribes to one battery IMEI at a time.
 
-Kafka receives telemetry for every simulated battery. Redis Pub/Sub fans live events out to every consumer instance. Browser clients only receive the WebSocket topic they subscribe to, such as `/topic/battery/IMEI-00001`.
+Kafka receives telemetry for every simulated battery. Redis Pub/Sub fans live events out by battery IMEI only to consumer instances with matching active WebSocket subscriptions. Browser clients only receive the WebSocket topic they subscribe to, such as `/topic/battery/IMEI-00001`.
 
 ## Prerequisites
 
@@ -91,7 +91,7 @@ Consumer:
 - WebSocket endpoint: `http://localhost:8082/ws`
 - STOMP destination pattern: `/topic/battery/{imei}`
 - Kafka consumer group: `battery-live-consumer`
-- Redis channel: `battery-telemetry-live`
+- Redis channel pattern: `battery:live:{imei}`
 - Redis host override: `REDIS_HOST`
 - Redis port override: `REDIS_PORT`
 
@@ -111,8 +111,8 @@ registry.enableSimpleBroker("/topic");
 Redis Pub/Sub bridges multiple `battery-consumer` instances:
 
 1. Kafka delivers each event to one consumer instance in the `battery-live-consumer` group.
-2. That instance publishes the event to Redis channel `battery-telemetry-live`.
-3. Every consumer instance receives the Redis Pub/Sub event.
-4. Each instance forwards the event to its own local WebSocket clients.
+2. That instance publishes the event to Redis channel `battery:live:{imei}`.
+3. A consumer instance subscribes to a battery's Redis channel only while it has local WebSocket clients watching that IMEI.
+4. Only subscribed instances receive the Redis Pub/Sub event and forward it to their local WebSocket clients.
 
 Redis is configured with an AOF-backed Docker volume, but Pub/Sub messages are still live-only and are not replayed to disconnected consumers.

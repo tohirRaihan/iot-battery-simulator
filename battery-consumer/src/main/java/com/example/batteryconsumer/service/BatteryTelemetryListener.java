@@ -17,28 +17,33 @@ public class BatteryTelemetryListener {
 
     private final StringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper;
-    private final String redisChannel;
+    private final String channelPrefix;
 
     public BatteryTelemetryListener(
         StringRedisTemplate redisTemplate,
         ObjectMapper objectMapper,
-        @Value("${app.redis.channel}") String redisChannel
+        @Value("${app.redis.channel-prefix}") String channelPrefix
     ) {
         this.redisTemplate = redisTemplate;
         this.objectMapper = objectMapper;
-        this.redisChannel = redisChannel;
+        this.channelPrefix = channelPrefix;
     }
 
     @KafkaListener(topics = "${app.kafka.topic}", groupId = "battery-live-consumer")
     public void consume(BatteryTelemetry telemetry) {
         try {
             String payload = objectMapper.writeValueAsString(telemetry);
-            redisTemplate.convertAndSend(redisChannel, payload);
-            log.info("Published {} soc={} to Redis channel {}", telemetry.imei(), telemetry.soc(), redisChannel);
+            String channel = channelForImei(telemetry.imei());
+            redisTemplate.convertAndSend(channel, payload);
+            log.info("Published {} soc={} to Redis channel {}", telemetry.imei(), telemetry.soc(), channel);
         } catch (JsonProcessingException ex) {
             log.warn("Failed to serialize telemetry for {}", telemetry.imei(), ex);
         } catch (RuntimeException ex) {
             log.warn("Failed to publish telemetry for {} to Redis", telemetry.imei(), ex);
         }
+    }
+
+    private String channelForImei(String imei) {
+        return channelPrefix + ":" + imei;
     }
 }

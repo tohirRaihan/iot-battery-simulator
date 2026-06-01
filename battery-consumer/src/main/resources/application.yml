@@ -23,4 +23,4 @@ app:
   kafka:
     topic: battery-telemetry
   redis:
-    channel: battery-telemetry-live
+    channel-prefix: battery:live
